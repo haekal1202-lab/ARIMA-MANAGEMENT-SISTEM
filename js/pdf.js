@@ -124,39 +124,6 @@ window.ArimaPdf = (() => {
     return dateShort(start || end);
   }
 
-  function dateLong(value) {
-    const text = String(value || "");
-    const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!match) return text || "-";
-    
-    const year = match[1];
-    const month = parseInt(match[2], 10);
-    const day = parseInt(match[3], 10);
-    const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-    
-    return `${day} ${months[month - 1]} ${year}`;
-  }
-
-  function dateRange(start, end) {
-    if (!start && !end) return "-";
-    if (start && end) return `${dateShort(start)} - ${dateShort(end)}`;
-    return dateShort(start || end);
-  }
-
-  function dateLong(value) {
-    const text = String(value || "");
-    if (!/^\d{4}-\d{2}-\d{2}/.test(text)) return text || "-";
-    const d = new Date(text.slice(0, 10) + "T00:00:00");
-    return d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  }
-
-  // Fungsi baru untuk memformat rentang tanggal (Periode)
-  function dateRange(start, end) {
-    if (!start && !end) return "-";
-    if (start && end) return `${dateShort(start)} - ${dateShort(end)}`;
-    return dateShort(start || end);
-  }
-
   function terbilang(value) {
     const units = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
     const say = n => {
@@ -726,13 +693,16 @@ window.ArimaPdf = (() => {
     const deduction = Number(salaryRow.DEDUCTION || 0);
     const netSalary = Number(salaryRow.NET_SALARY || 0);
     const rate = Number((senseiRow && senseiRow.TARIF_PER_JAM) || 0);
-    const jp = Number(salaryRow.HOUR_COUNT || 0);
+    
+    // PERBAIKAN: Parsing JP dengan aman dari teks (koma/titik) agar tidak menjadi 0
+    const jpRaw = String(salaryRow.HOUR_COUNT || "0").replace(",", ".");
+    const jp = parseFloat(jpRaw) || 0;
     const meetings = Number(salaryRow.MEETING_COUNT || 0);
 
     y = drawItemsTable(pdf, MARGIN, y, inner,
       ["Komponen", "Detail", "Jumlah"],
       [
-        ["Gaji Pokok", `${formatNumber(jp)} JP × ${formatRupiah(rate)}`, formatRupiah(baseAmount)],
+        ["Gaji Pokok", `${jp.toFixed(2)} JP × ${formatRupiah(rate)}`, formatRupiah(baseAmount)],
         ["Bonus", "—", formatRupiah(bonus)],
         ["Transport", "—", formatRupiah(transport)],
         ["Potongan", "—", "- " + formatRupiah(deduction)]
@@ -757,7 +727,7 @@ window.ArimaPdf = (() => {
     pdf.setFontSize(8.5);
     pdf.setTextColor(...COLOR.body);
     pdf.text(`Pertemuan: ${formatNumber(meetings)} tercatat`, MARGIN, y + 6);
-    pdf.text(`Total JP: ${formatNumber(jp)} (45 menit/JP)`, MARGIN, y + 11);
+    pdf.text(`Total JP: ${jp.toFixed(2)} (45 menit/JP)`, MARGIN, y + 11);
     
     let textOffsetY = y + 16;
     if (salaryRow.PAYMENT_DATE) {
