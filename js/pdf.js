@@ -106,10 +106,11 @@ window.ArimaPdf = (() => {
     return d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
   }
 
-  function monthLabel(period) {
-    const p = String(period || "").slice(0, 7);
-    if (!/^\d{4}-\d{2}$/.test(p)) return p || "-";
-    return new Date(p + "-01").toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+  // Fungsi baru untuk memformat rentang tanggal (Periode)
+  function dateRange(start, end) {
+    if (!start && !end) return "-";
+    if (start && end) return `${dateShort(start)} - ${dateShort(end)}`;
+    return dateShort(start || end);
   }
 
   function terbilang(value) {
@@ -396,28 +397,23 @@ window.ArimaPdf = (() => {
 
     const blockWidth = 55;
 
-    // Kota, tanggal
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(8.5);
     pdf.setTextColor(...COLOR.body);
     pdf.text(`${city}, ${today}`, x, y);
 
-    // "Hormat kami," italic
     pdf.setFont("helvetica", "italic");
     pdf.text(role || "", x, y + 4.5);
 
-    // Ruang tanda tangan (garis)
     pdf.setDrawColor(...COLOR.black);
     pdf.setLineWidth(0.4);
     pdf.line(x, y + 20, x + blockWidth, y + 20);
 
-    // Nama
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(9.5);
     pdf.setTextColor(...COLOR.black);
     pdf.text(personName || "-", x, y + 25);
 
-    // Jabatan
     if (personRole) {
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(8);
@@ -479,7 +475,7 @@ window.ArimaPdf = (() => {
    * KUITANSI PEMBAYARAN
    * ========================================================= */
 
-  async function buildReceipt(payment, student, billing) {  // <-- Tambah billing
+  async function buildReceipt(payment, student, billing) {
     const JsPDF = await ensurePdfLibrary();
     const logoData = await getLogoData();
 
@@ -510,7 +506,6 @@ window.ArimaPdf = (() => {
 
     y += 40;
 
-    // Cari nama penerima: dari Kuitansi, atau kalau kosong ambil dari Tagihan
     let penerimaName = "-";
     if (payment.REFERENCE_NO && String(payment.REFERENCE_NO).trim() !== "") {
       penerimaName = String(payment.REFERENCE_NO).trim();
@@ -525,7 +520,7 @@ window.ArimaPdf = (() => {
       [[
         payment.NOTES || ("Pembayaran tagihan " + (payment.BILLING_ID || "-")),
         payment.PAYMENT_METHOD || "-",
-        penerimaName, // <-- Pakai variabel fallback
+        penerimaName,
         formatRupiah(payment.AMOUNT)
       ]],
       [inner * 0.5, inner * 0.15, inner * 0.2, inner * 0.15],
@@ -556,7 +551,6 @@ window.ArimaPdf = (() => {
 
     y = Math.max(totalBottom, y + 20) + 15;
 
-    // Tanda tangan pakai fallback juga
     const receiptSigner = String(penerimaName || "Admin LPKS Arima Persada").trim();
     drawSignatureBlock(pdf, pw - MARGIN - 60, y, COMPANY.city, "Hormat kami,", receiptSigner);
 
@@ -656,7 +650,8 @@ window.ArimaPdf = (() => {
     const pw = pdf.internal.pageSize.getWidth();
     const inner = pw - MARGIN * 2;
 
-    const period = monthLabel(salaryRow.PERIOD);
+    // Format periode menggunakan rentang tanggal (Start - End)
+    const period = dateRange(salaryRow.PERIOD_START, salaryRow.PERIOD_END);
 
     let y = drawHeader(pdf, {
       logoData,
@@ -719,8 +714,19 @@ window.ArimaPdf = (() => {
     pdf.setTextColor(...COLOR.body);
     pdf.text(`Pertemuan: ${formatNumber(meetings)} tercatat`, MARGIN, y + 6);
     pdf.text(`Total JP: ${formatNumber(jp)} (45 menit/JP)`, MARGIN, y + 11);
+    
+    let textOffsetY = y + 16;
     if (salaryRow.PAYMENT_DATE) {
-      pdf.text(`Tanggal bayar: ${dateLong(salaryRow.PAYMENT_DATE)}`, MARGIN, y + 16);
+      pdf.text(`Tanggal bayar: ${dateLong(salaryRow.PAYMENT_DATE)}`, MARGIN, textOffsetY);
+      textOffsetY += 5;
+    }
+
+    // TAMBAHKAN CATATAN DI SINI
+    if (salaryRow.NOTES) {
+      pdf.setFont("helvetica", "italic");
+      pdf.text("Catatan:", MARGIN, textOffsetY);
+      const noteLines = pdf.splitTextToSize(String(salaryRow.NOTES), inner * 0.5);
+      pdf.text(noteLines, MARGIN, textOffsetY + 4.5);
     }
 
     const totalBottom = drawTotals(pdf, totalsX, y - 4, totalsW, [
@@ -730,7 +736,7 @@ window.ArimaPdf = (() => {
       { label: "Potongan", value: "- " + formatRupiah(deduction) }
     ], "Total Gaji", formatRupiah(netSalary), true);
 
-    y = Math.max(totalBottom, y + 24) + 15;
+    y = Math.max(totalBottom, textOffsetY + 15) + 15;
 
     const signer = String(salaryRow.PENERIMA || "Admin LPKS Arima Persada").trim();
     drawSignatureBlock(pdf, pw - MARGIN - 60, y, COMPANY.city, "Hormat kami,", signer);
