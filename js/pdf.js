@@ -94,9 +94,35 @@ window.ArimaPdf = (() => {
 
   function dateShort(value) {
     const text = String(value || "");
-    if (!/^\d{4}-\d{2}-\d{2}/.test(text)) return text || "-";
-    const d = new Date(text.slice(0, 10) + "T00:00:00");
-    return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+    // Ambil hanya format YYYY-MM-DD
+    const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return text || "-";
+    
+    const year = match[1];
+    const month = parseInt(match[2], 10);
+    const day = match[3];
+    const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    
+    return `${day} ${months[month - 1]} ${year}`;
+  }
+
+  function dateLong(value) {
+    const text = String(value || "");
+    const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return text || "-";
+    
+    const year = match[1];
+    const month = parseInt(match[2], 10);
+    const day = parseInt(match[3], 10);
+    const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    
+    return `${day} ${months[month - 1]} ${year}`;
+  }
+
+  function dateRange(start, end) {
+    if (!start && !end) return "-";
+    if (start && end) return `${dateShort(start)} - ${dateShort(end)}`;
+    return dateShort(start || end);
   }
 
   function dateLong(value) {
