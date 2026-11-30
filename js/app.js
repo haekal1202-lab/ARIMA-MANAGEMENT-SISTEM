@@ -111,10 +111,11 @@ window.App = (() => {
     },
     salary: {
       title: "Payroll Sensei", editTitle: "Edit Payroll",
-      description: "Pilih sensei dan periode untuk melihat ringkasan gaji dari absensi.", idField: "SALARY_ID",
+      description: "Pilih sensei dan rentang periode untuk melihat ringkasan gaji dari absensi.", idField: "SALARY_ID",
       fields: [
         { key: "ID_SENSEI", label: "ID Sensei", type: "text", required: true },
-        { key: "PERIOD", label: "Periode", type: "date", required: true }, // <-- DIUBAH MENJADI "date"
+        { key: "PERIOD_START", label: "Periode Mulai", type: "date", required: true },
+        { key: "PERIOD_END", label: "Periode Selesai", type: "date", required: true },
         { key: "BONUS", label: "Bonus", type: "number", required: false },
         { key: "TRANSPORT", label: "Transport", type: "number", required: false },
         { key: "DEDUCTION", label: "Potongan", type: "number", required: false },
@@ -972,7 +973,12 @@ window.App = (() => {
           { key: "SALARY_ID", label: "ID" },
           { key: "ID_SENSEI", label: "ID Sensei" },
           { key: "SENSEI_NAME", label: "Nama Sensei" },
-          { key: "PERIOD", label: "Periode", render: v => esc(String(v||"").slice(0,10)) }, // <-- MENGUBAH TAMPILAN TABEL MENJADI TANGGAL LENGKAP
+          { key: "PERIOD_START", label: "Periode", render: v => {
+              const start = String(v||"").slice(0,10);
+              const end = String(rows.find(r => r.PERIOD_START === v)?.PERIOD_END || "").slice(0,10);
+              if (!start && !end) return "-";
+              return `<span class="badge" style="background:#e2e8f0;color:#475569;padding:4px 8px;border-radius:4px;font-size:11px;">${esc(start)} <br>s.d. ${esc(end)}</span>`;
+          } },
           { key: "MEETING_COUNT", label: "Pertemuan" },
           { key: "HOUR_COUNT", label: "JP" },
           { key: "BASE_AMOUNT", label: "Gaji Pokok", render: v => formatRupiah(v) },
@@ -981,7 +987,9 @@ window.App = (() => {
           { key: "DEDUCTION", label: "Potongan", render: v => formatRupiah(v) },
           { key: "NET_SALARY", label: "Gaji Bersih", render: v => formatRupiah(v) },
           { key: "PAYMENT_STATUS", label: "Status" }
-        ], { actions: row => `
+        ],
+          { actions: row => `
+          ..., { actions: row => `
           <button type="button" class="btn btn-small" data-edit-salary="${esc(row.SALARY_ID)}">Edit</button>
           <button type="button" class="btn btn-small btn-light" data-pdf-salary="${esc(row.SALARY_ID)}">Slip PDF</button>
           <button type="button" class="btn btn-small btn-light" data-email-salary="${esc(row.SALARY_ID)}">Email</button>
@@ -1492,33 +1500,53 @@ window.App = (() => {
 
     if (type === "salary") {
       const senseiSelect = qs("#payroll-sensei-id", modal);
-      const periodInput = form?.elements.PERIOD;
+      const startInput = form?.elements.PERIOD_START;
+      const endInput = form?.elements.PERIOD_END;
       const bonusInput = form?.elements.BONUS;
       const deductionInput = form?.elements.DEDUCTION;
       const preview = qs("#payroll-sensei-preview", modal);
       let reqId = 0;
+
       const refreshPayrollPreview = async () => {
         const rid = ++reqId;
         const sel = (options.senseiRows || []).find(r => String(r.ID_SENSEI) === String(senseiSelect?.value || ""));
         if (!sel) { preview.innerHTML = "Pilih sensei."; return; }
+        
         const profile = `<div class="payroll-profile-line"><strong>${esc(sel.NAMA||"-")}</strong><span>${esc(sel.ID_SENSEI)}</span></div><div class="payroll-rate-line">Tarif: ${formatRupiah(sel.TARIF_PER_JAM||0)} / JP</div>`;
-        if (!periodInput?.value) { preview.innerHTML = profile + `<div class="muted">Pilih periode.</div>`; return; }
+        
+        if (!startInput?.value || !endInput?.value) { 
+          preview.innerHTML = profile + `<div class="muted">Pilih rentang periode (mulai & selesai).</div>`; 
+          return; 
+        }
+        
         preview.innerHTML = profile + `<div class="muted">Menghitung...</div>`;
+        
         try {
-          const r = await API.salaryPreview({ ID_SENSEI: senseiSelect.value, PERIOD: periodInput.value, BONUS: bonusInput?.value||"0", DEDUCTION: deductionInput?.value||"0" });
+          const r = await API.salaryPreview({ 
+            ID_SENSEI: senseiSelect.value, 
+            PERIOD_START: startInput.value, 
+            PERIOD_END: endInput.value, 
+            BONUS: bonusInput?.value||"0", 
+            DEDUCTION: deductionInput?.value||"0" 
+          });
+          
           if (rid !== reqId) return;
           if (!r?.success) { preview.innerHTML = profile + `<div class="payroll-preview-warning">${esc(r?.message || "Gagal.")}</div>`; return; }
+          
           const s = r.data || {};
           preview.innerHTML = profile + `<div class="payroll-preview-stats"><span>${formatNumber(s.MEETING_COUNT)} pertemuan</span><span>${formatNumber(s.HOUR_COUNT)} JP</span><strong>${formatRupiah(s.NET_SALARY)}</strong></div>`;
-        } catch (e) { if (rid === reqId) preview.innerHTML = profile + `<div class="payroll-preview-warning">${esc(e.message || "Gagal.")}</div>`; }
+        } catch (e) { 
+          if (rid === reqId) preview.innerHTML = profile + `<div class="payroll-preview-warning">${esc(e.message || "Gagal.")}</div>`; 
+        }
       };
+      
       senseiSelect?.addEventListener("change", refreshPayrollPreview);
-      periodInput?.addEventListener("change", refreshPayrollPreview);
+      startInput?.addEventListener("change", refreshPayrollPreview);
+      endInput?.addEventListener("change", refreshPayrollPreview);
       bonusInput?.addEventListener("input", refreshPayrollPreview);
       deductionInput?.addEventListener("input", refreshPayrollPreview);
       refreshPayrollPreview();
     }
-
     if (type === "payments") {
       const studentSelect = qs("#payment-student-select", modal);
       const billingSelect = qs("#payment-billing-select", modal);
