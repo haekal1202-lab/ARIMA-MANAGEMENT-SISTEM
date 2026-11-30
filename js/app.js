@@ -135,6 +135,20 @@ window.App = (() => {
   function getAppRoot(){return document.getElementById("app")||document.getElementById("app-root")||document.querySelector("main")||document.body;}
   function getContentRoot(){return document.getElementById("page-content")||document.getElementById("content")||document.getElementById("app-content")||document.querySelector(".page-content")||getAppRoot();}
 
+  // Fungsi pembersih tanggal (Anti Mundur 1 Hari)
+  function formatDateInput(value) {
+    if (!value) return "";
+    const text = String(value);
+    if (text.includes("T")) {
+      const d = new Date(text);
+      if (isNaN(d.getTime())) return text.slice(0, 10);
+      // Paksa ke WIB (+7 jam)
+      d.setMinutes(d.getMinutes() + d.getTimezoneOffset() + 420); 
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+    return text.slice(0, 10);
+  }
+
   function renderError(el, error) {
     console.error("ARIMA APP ERROR:", error);
     el.innerHTML = `<div class="card"><h3>Terjadi kesalahan</h3><p class="muted">${esc(error?.message || error || "Terjadi kesalahan.")}</p></div>`;
@@ -380,7 +394,7 @@ window.App = (() => {
               <div><span>Orang Tua</span><strong>${esc(student.NAMA_ORANG_TUA || "-")}</strong></div>
               <div><span>WA Ortu</span><strong>${esc(student.NO_WA_ORANG_TUA || "-")}</strong></div>
               <div><span>Asrama</span><strong>${esc(student.ASRAMA || "-")}</strong></div>
-              <div><span>Tgl Masuk</span><strong>${esc(String(student.TANGGAL_MASUK||"").slice(0,10) || "-")}</strong></div>
+              <div><span>Tgl Masuk</span><strong>${esc(formatDateInput(student.TANGGAL_MASUK) || "-")}</strong></div>
             </div>
           </section>
           <section class="student-detail-section"><h3>Program SSW & Sertifikat</h3>
@@ -390,7 +404,7 @@ window.App = (() => {
               <div><span>Nilai SSW</span><strong>${esc(student.NILAI_SSW || "-")}</strong></div>
               <div><span>Level JFT</span><strong>${esc(student.JFT_LEVEL || "-")}</strong></div>
               <div><span>Level JLPT</span><strong>${esc(student.JLPT_LEVEL || "-")}</strong></div>
-              <div><span>Tgl Sertifikat</span><strong>${esc(String(student.JFT_JLPT_DATE||"").slice(0,10) || "-")}</strong></div>
+              <div><span>Tgl Sertifikat</span><strong>${esc(formatDateInput(student.JFT_JLPT_DATE) || "-")}</strong></div>
             </div>
           </section>
           <section class="student-detail-section"><h3>Berkas Siswa</h3>
@@ -429,7 +443,7 @@ window.App = (() => {
         const filtered = all.filter(row => {
           if (String(row.ACTOR_ID || "").trim().toUpperCase() !== sid) return false;
           if (String(row.ACTOR_TYPE || "").trim().toUpperCase() !== "STUDENT") return false;
-          const tgl = String(row.TANGGAL || "").slice(0, 10);
+          const tgl = formatDateInput(row.TANGGAL);
           if (from && tgl < from) return false;
           if (to && tgl > to) return false;
           return true;
@@ -450,7 +464,7 @@ window.App = (() => {
           <div class="student-attendance-chart"><canvas id="sd-chart-canvas"></canvas></div>
           <div class="student-attendance-history"><table>
             <thead><tr><th>Tanggal</th><th>Masuk</th><th>Keluar</th><th>Status</th><th>Catatan</th></tr></thead>
-            <tbody>${filtered.map(row => `<tr><td>${esc(String(row.TANGGAL||"").slice(0,10))}</td><td>${esc(String(row.JAM_MASUK||"-").slice(0,5))}</td><td>${esc(String(row.JAM_KELUAR||"-").slice(0,5))}</td><td><span class="student-badge ${String(row.STATUS||"").toLowerCase()}">${esc(row.STATUS||"-")}</span></td><td>${esc(row.CATATAN||"-")}</td></tr>`).join("")}</tbody>
+            <tbody>${filtered.map(row => `<tr><td>${esc(formatDateInput(row.TANGGAL))}</td><td>${esc(String(row.JAM_MASUK||"-").slice(0,5))}</td><td>${esc(String(row.JAM_KELUAR||"-").slice(0,5))}</td><td><span class="student-badge ${String(row.STATUS||"").toLowerCase()}">${esc(row.STATUS||"-")}</span></td><td>${esc(row.CATATAN||"-")}</td></tr>`).join("")}</tbody>
           </table></div>`;
         try {
           const Chart = await ensureChartJs();
@@ -551,7 +565,7 @@ window.App = (() => {
         </section>
         <section class="section attendance-history"><div class="section-head"><h2>Riwayat Absensi</h2></div>
           <div class="card">${renderTable(rows, [
-            { key: "TANGGAL", label: "Tanggal", render: v => esc(String(v||"").slice(0,10)) },
+            { key: "TANGGAL", label: "Tanggal", render: v => esc(formatDateInput(v)) },
             { key: "ACTOR_TYPE", label: "Jenis", render: v => v === "STUDENT" ? "Siswa" : "Sensei" },
             { key: "ACTOR_ID", label: "ID" },
             { key: "NAMA", label: "Nama", render: (v, row) => esc(actorName(row)) },
@@ -634,7 +648,7 @@ window.App = (() => {
         editingRecord = row;
         actorType.value = row.ACTOR_TYPE === "SENSEI" ? "SENSEI" : "STUDENT";
         populateActors(row.ACTOR_ID);
-        qs("#attendance-date",el).value = String(row.TANGGAL||"").slice(0,10);
+        qs("#attendance-date",el).value = formatDateInput(row.TANGGAL);
         qs("#attendance-status",el).value = row.STATUS || "HADIR";
         qs("#attendance-check-in",el).value = String(row.JAM_MASUK||"").includes("T") ? String(row.JAM_MASUK).slice(11,16) : String(row.JAM_MASUK||"").slice(0,5);
         qs("#attendance-check-out",el).value = String(row.JAM_KELUAR||"").includes("T") ? String(row.JAM_KELUAR).slice(11,16) : String(row.JAM_KELUAR||"").slice(0,5);
@@ -674,7 +688,6 @@ window.App = (() => {
       const billingRows = Array.isArray(bR?.data) ? bR.data : [];
       const payments = (Array.isArray(pR?.data) ? pR.data : []).slice().sort((a,b) => String(b.PAYMENT_DATE||"").localeCompare(String(a.PAYMENT_DATE||"")));
       
-      const dateText = v => { const t = String(v||""); return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0,10) : t; };
       const nameOf = r => studentsMap.get(String(r.ID_SISWA||"").trim())?.NAMA || "-";
 
       el.innerHTML = `
@@ -690,7 +703,7 @@ window.App = (() => {
         listRoot.innerHTML = `<div class="table-wrap"><table class="data-table">
           <thead><tr><th>Tanggal</th><th>No. Bayar</th><th>ID Siswa</th><th>Nama</th><th>Jumlah</th><th>Metode</th><th></th></tr></thead>
           <tbody>${rows.map(r => `<tr>
-            <td>${esc(dateText(r.PAYMENT_DATE))}</td><td>${esc(r.PAYMENT_ID)}</td><td>${esc(r.ID_SISWA)}</td><td>${esc(nameOf(r))}</td>
+            <td>${esc(formatDateInput(r.PAYMENT_DATE))}</td><td>${esc(r.PAYMENT_ID)}</td><td>${esc(r.ID_SISWA)}</td><td>${esc(nameOf(r))}</td>
             <td class="receipt-amount">${esc(formatRupiah(r.AMOUNT))}</td><td>${esc(r.PAYMENT_METHOD||"-")}</td>
             <td><div class="receipt-actions">
               <button type="button" class="btn btn-primary" data-receipt-pdf="${esc(r.PAYMENT_ID)}">Cetak PDF</button>
@@ -714,7 +727,7 @@ window.App = (() => {
         let phone = String(student.NO_WA||"").replace(/\D/g,"");
         if (!phone) throw new Error("Nomor WA siswa belum tersedia.");
         if (phone.startsWith("0")) phone = `62${phone.slice(1)}`; else if (!phone.startsWith("62")) phone = `62${phone}`;
-        const msg = ["LPKS Arima Persada - Kuitansi", `No: ${payment.PAYMENT_ID||"-"}`, `Nama: ${student.NAMA||"-"}`, `Tanggal: ${dateText(payment.PAYMENT_DATE)||"-"}`, `Jumlah: ${formatRupiah(payment.AMOUNT)}`, `Metode: ${payment.PAYMENT_METHOD||"-"}`, "Terima kasih."].join("\n");
+        const msg = ["LPKS Arima Persada - Kuitansi", `No: ${payment.PAYMENT_ID||"-"}`, `Nama: ${student.NAMA||"-"}`, `Tanggal: ${formatDateInput(payment.PAYMENT_DATE)||"-"}`, `Jumlah: ${formatRupiah(payment.AMOUNT)}`, `Metode: ${payment.PAYMENT_METHOD||"-"}`, "Terima kasih."].join("\n");
         window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
       }
       listRoot.addEventListener("click", async e => {
@@ -787,7 +800,6 @@ window.App = (() => {
       const resultRoot = qs("#billing-student-result", el);
       let selectedStudent = null;
 
-      const invoiceDate = v => { const t = String(v||""); return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0,10) : t; };
       async function downloadInvoice(student, invoice) {
         const { pdf, fileName } = await window.ArimaPdf.buildInvoice(invoice, student);
         pdf.save(fileName);
@@ -796,7 +808,7 @@ window.App = (() => {
         let phone = String(student.NO_WA||"").replace(/\D/g,"");
         if (!phone) throw new Error("Nomor WA belum tersedia.");
         if (phone.startsWith("0")) phone = `62${phone.slice(1)}`; else if (!phone.startsWith("62")) phone = `62${phone}`;
-        const msg = [`LPKS Arima Persada - Surat Tagihan`, `ID: ${student.ID_SISWA}`, `Nama: ${student.NAMA||"-"}`, `No: ${invoice.BILLING_ID||"-"}`, `Rincian: ${invoice.DESCRIPTION||"-"}`, `Jumlah: ${formatRupiah(invoice.AMOUNT)}`, `Jatuh tempo: ${invoiceDate(invoice.DUE_DATE)||"-"}`, `Status: ${invoice.STATUS||"-"}`, "Silakan hubungi LPKS."].join("\n");
+        const msg = [`LPKS Arima Persada - Surat Tagihan`, `ID: ${student.ID_SISWA}`, `Nama: ${student.NAMA||"-"}`, `No: ${invoice.BILLING_ID||"-"}`, `Rincian: ${invoice.DESCRIPTION||"-"}`, `Jumlah: ${formatRupiah(invoice.AMOUNT)}`, `Jatuh tempo: ${formatDateInput(invoice.DUE_DATE)||"-"}`, `Status: ${invoice.STATUS||"-"}`, "Silakan hubungi LPKS."].join("\n");
         window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
       }
 
@@ -814,7 +826,7 @@ window.App = (() => {
             <div class="card">${renderTable(studentInvoices, [
               { key: "BILLING_ID", label: "No. Tagihan", render: v => esc(v||"") },
               { key: "DESCRIPTION", label: "Rincian", render: v => esc(v||"") },
-              { key: "DUE_DATE", label: "Jatuh Tempo", render: v => esc(invoiceDate(v)) },
+              { key: "DUE_DATE", label: "Jatuh Tempo", render: v => esc(formatDateInput(v)) },
               { key: "AMOUNT", label: "Jumlah", render: v => formatRupiah(v) },
               { key: "STATUS", label: "Status", render: v => esc(v||"") }
             ], { emptyText: "Belum ada tagihan.", actions: inv => `
@@ -919,7 +931,7 @@ window.App = (() => {
       if (r?.success === false) throw new Error(r.message);
       const rows = Array.isArray(r?.data) ? r.data : [];
       const selectedMonth = new URLSearchParams(window.location.search).get("financeMonth") || `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}`;
-      const monthRows = rows.filter(row => String(row.DATE||"").slice(0,7) === selectedMonth);
+      const monthRows = rows.filter(row => formatDateInput(row.DATE).slice(0,7) === selectedMonth);
       const amt = v => { const n = Number(String(v||0).replace(/[^\d.-]/g,"")); return Number.isFinite(n)?n:0; };
       const inc = monthRows.filter(row => String(row.TYPE||"").trim().toUpperCase() === "PEMASUKAN");
       const exp = monthRows.filter(row => String(row.TYPE||"").trim().toUpperCase() === "PENGELUARAN");
@@ -937,7 +949,7 @@ window.App = (() => {
         </div>
         <section class="section card"><div class="section-head"><h2>Transaksi ${esc(selectedMonth)}</h2></div>
           ${renderTable(monthRows, [
-            { key: "DATE", label: "Tanggal", render: v => esc(String(v||"").slice(0,10)) },
+            { key: "DATE", label: "Tanggal", render: v => esc(formatDateInput(v)) },
             { key: "TYPE", label: "Jenis", render: v => esc(v||"") },
             { key: "CATEGORY", label: "Kategori", render: v => esc(v||"") },
             { key: "DESCRIPTION", label: "Keterangan", render: v => esc(v||"") },
@@ -973,10 +985,10 @@ window.App = (() => {
           { key: "SALARY_ID", label: "ID" },
           { key: "ID_SENSEI", label: "ID Sensei" },
           { key: "SENSEI_NAME", label: "Nama Sensei" },
-          { key: "PERIOD_START", label: "Periode", render: v => {
-              const start = String(v||"").slice(0,10);
-              const end = String(rows.find(r => r.PERIOD_START === v)?.PERIOD_END || "").slice(0,10);
-              if (!start && !end) return "-";
+          { key: "PERIOD_START", label: "Periode", render: (v, row) => {
+              const start = formatDateInput(row.PERIOD_START);
+              const end = formatDateInput(row.PERIOD_END);
+              if (start === "-" && end === "-") return "-";
               return `<span class="badge" style="background:#e2e8f0;color:#475569;padding:4px 8px;border-radius:4px;font-size:11px;">${esc(start)} <br>s.d. ${esc(end)}</span>`;
           } },
           { key: "MEETING_COUNT", label: "Pertemuan" },
@@ -1049,9 +1061,8 @@ window.App = (() => {
 
       const monthOf = v => {
         if (v instanceof Date && !isNaN(v.getTime())) return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,"0")}`;
-        const t = String(v||"").trim();
+        const t = formatDateInput(v);
         const iso = t.match(/^(\d{4})-(\d{2})/); if (iso) return `${iso[1]}-${iso[2]}`;
-        const loc = t.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/); if (loc) return `${loc[3]}-${String(loc[2]).padStart(2,"0")}`;
         return "";
       };
       const amt = v => { const n = Number(String(v||0).replace(/[^\d.-]/g,"")); return Number.isFinite(n)?n:0; };
@@ -1097,14 +1108,14 @@ window.App = (() => {
             { key: "ID_SISWA", label: "ID Siswa", render: v => esc(v||"") },
             { key: "NAMA", label: "Nama", render: (v,r) => esc(studentName(r.ID_SISWA)) },
             { key: "DESCRIPTION", label: "Deskripsi", render: v => esc(v||"") },
-            { key: "DUE_DATE", label: "Jatuh Tempo", render: v => esc(String(v||"").slice(0,10)) },
+            { key: "DUE_DATE", label: "Jatuh Tempo", render: v => esc(formatDateInput(v)) },
             { key: "STATUS", label: "Status", render: v => esc(v||"") },
             { key: "AMOUNT", label: "Nominal", render: v => formatRupiah(v) }
           ], { emptyText: "Tidak ada tagihan." })}</div>
         </section>
         <section class="section report-ledger"><div class="section-head"><h2>Pembayaran diterima</h2></div>
           <div class="card">${renderTable(mP, [
-            { key: "PAYMENT_DATE", label: "Tanggal", render: v => esc(String(v||"").slice(0,10)) },
+            { key: "PAYMENT_DATE", label: "Tanggal", render: v => esc(formatDateInput(v)) },
             { key: "PAYMENT_ID", label: "ID", render: v => esc(v||"") },
             { key: "ID_SISWA", label: "ID Siswa", render: v => esc(v||"") },
             { key: "NAMA", label: "Nama", render: (v,r) => esc(studentName(r.ID_SISWA)) },
@@ -1120,7 +1131,7 @@ window.App = (() => {
             { key: "HOUR_COUNT", label: "JP", render: v => formatNumber(v) },
             { key: "NET_SALARY", label: "Gaji Bersih", render: v => formatRupiah(v) },
             { key: "PAYMENT_STATUS", label: "Status", render: v => esc(v||"") },
-            { key: "PAYMENT_DATE", label: "Tgl Bayar", render: v => esc(String(v||"").slice(0,10)) }
+            { key: "PAYMENT_DATE", label: "Tgl Bayar", render: v => esc(formatDateInput(v)) }
           ], { emptyText: "Belum ada payroll." })}</div>
         </section>`;
 
@@ -1131,9 +1142,9 @@ window.App = (() => {
       qs("#export-finance-csv",el)?.addEventListener("click", () => {
         const records = [
           ["Jenis","Tanggal/Periode","ID","Pihak","Keterangan","Status","Nominal"],
-          ...mB.map(r => ["TAGIHAN", r.DUE_DATE, r.BILLING_ID, studentName(r.ID_SISWA), r.DESCRIPTION, r.STATUS, r.AMOUNT]),
-          ...mP.map(r => ["PEMBAYARAN", r.PAYMENT_DATE, r.PAYMENT_ID, studentName(r.ID_SISWA), r.PAYMENT_METHOD, "DITERIMA", r.AMOUNT]),
-          ...mS.map(r => ["PAYROLL", r.PERIOD_START, r.SALARY_ID, senseiName(r.ID_SENSEI), r.ID_SENSEI, r.PAYMENT_STATUS, r.NET_SALARY])
+          ...mB.map(r => ["TAGIHAN", formatDateInput(r.DUE_DATE), r.BILLING_ID, studentName(r.ID_SISWA), r.DESCRIPTION, r.STATUS, r.AMOUNT]),
+          ...mP.map(r => ["PEMBAYARAN", formatDateInput(r.PAYMENT_DATE), r.PAYMENT_ID, studentName(r.ID_SISWA), r.PAYMENT_METHOD, "DITERIMA", r.AMOUNT]),
+          ...mS.map(r => ["PAYROLL", formatDateInput(r.PERIOD_START), r.SALARY_ID, senseiName(r.ID_SENSEI), r.ID_SENSEI, r.PAYMENT_STATUS, r.NET_SALARY])
         ];
         const csv = "\uFEFF" + records.map(row => row.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\r\n");
         const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -1353,7 +1364,7 @@ window.App = (() => {
         : type === "salary" && field.key === "PAYMENT_STATUS" ? "PENDING" : "";
         
       const rawValue = existing?.[field.key] ?? options.defaults?.[field.key] ?? defVal;
-      const value = field.type === "date" ? String(rawValue||"").slice(0,10) : rawValue;
+      const value = field.type === "date" ? formatDateInput(rawValue) : rawValue;
 
       if (type === "salary" && field.key === "ID_SENSEI") {
         const rows = Array.isArray(options.senseiRows) ? options.senseiRows : [];
