@@ -94,52 +94,28 @@ window.ArimaPdf = (() => {
 
   function dateShort(value) {
     const text = String(value || "");
-    if (!text || text === "-") return "-";
+    const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return text || "-";
     
-    // Jika formatnya persis YYYY-MM-DD (dari input HTML), langsung ambil textnya
-    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
-      const d = new Date(text + "T00:00:00");
-      return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
-    }
-
-    // Jika dari server formatnya sudah ada jam (ISO String)
-    const d = new Date(text);
-    if (isNaN(d.getTime())) return text;
-    
-    // Trik WIB (+7 jam)
-    d.setMinutes(d.getMinutes() + d.getTimezoneOffset() + 420); 
-    
-    const day = String(d.getDate()).padStart(2, '0');
+    const year = match[1];
+    const month = parseInt(match[2], 10);
+    const day = match[3];
     const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-    const month = months[d.getMonth()];
-    const year = d.getFullYear();
     
-    return `${day} ${month} ${year}`;
+    return `${day} ${months[month - 1]} ${year}`;
   }
 
   function dateLong(value) {
     const text = String(value || "");
-    if (!text || text === "-") return "-";
+    const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return text || "-";
     
-    // Jika formatnya persis YYYY-MM-DD (dari input HTML)
-    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
-      const d = new Date(text + "T00:00:00");
-      return d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-    }
-
-    // Jika dari server formatnya sudah ada jam (ISO String)
-    const d = new Date(text);
-    if (isNaN(d.getTime())) return text;
-    
-    // Trik WIB (+7 jam)
-    d.setMinutes(d.getMinutes() + d.getTimezoneOffset() + 420); 
-    
-    const day = d.getDate();
+    const year = match[1];
+    const month = parseInt(match[2], 10);
+    const day = parseInt(match[3], 10);
     const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-    const month = months[d.getMonth()];
-    const year = d.getFullYear();
     
-    return `${day} ${month} ${year}`;
+    return `${day} ${months[month - 1]} ${year}`;
   }
 
   function dateRange(start, end) {
