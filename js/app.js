@@ -987,9 +987,7 @@ window.App = (() => {
           { key: "DEDUCTION", label: "Potongan", render: v => formatRupiah(v) },
           { key: "NET_SALARY", label: "Gaji Bersih", render: v => formatRupiah(v) },
           { key: "PAYMENT_STATUS", label: "Status" }
-        ],
-          { actions: row => `
-          ..., { actions: row => `
+        ], { actions: row => `
           <button type="button" class="btn btn-small" data-edit-salary="${esc(row.SALARY_ID)}">Edit</button>
           <button type="button" class="btn btn-small btn-light" data-pdf-salary="${esc(row.SALARY_ID)}">Slip PDF</button>
           <button type="button" class="btn btn-small btn-light" data-email-salary="${esc(row.SALARY_ID)}">Email</button>
@@ -1061,7 +1059,7 @@ window.App = (() => {
 
       const mB = billings.filter(r => monthOf(r.DUE_DATE) === selectedMonth);
       const mP = payments.filter(r => monthOf(r.PAYMENT_DATE) === selectedMonth);
-      const mS = salaries.filter(r => monthOf(r.PERIOD) === selectedMonth);
+      const mS = salaries.filter(r => monthOf(r.PERIOD_START) === selectedMonth);
       const paidS = mS.filter(r => ["DIBAYAR","LUNAS","PAID"].includes(String(r.PAYMENT_STATUS||"").trim().toUpperCase()));
       const pendS = mS.filter(r => !["DIBAYAR","LUNAS","PAID"].includes(String(r.PAYMENT_STATUS||"").trim().toUpperCase()));
       const amtBilled = sum(mB, "AMOUNT");
@@ -1135,7 +1133,7 @@ window.App = (() => {
           ["Jenis","Tanggal/Periode","ID","Pihak","Keterangan","Status","Nominal"],
           ...mB.map(r => ["TAGIHAN", r.DUE_DATE, r.BILLING_ID, studentName(r.ID_SISWA), r.DESCRIPTION, r.STATUS, r.AMOUNT]),
           ...mP.map(r => ["PEMBAYARAN", r.PAYMENT_DATE, r.PAYMENT_ID, studentName(r.ID_SISWA), r.PAYMENT_METHOD, "DITERIMA", r.AMOUNT]),
-          ...mS.map(r => ["PAYROLL", r.PERIOD, r.SALARY_ID, senseiName(r.ID_SENSEI), r.ID_SENSEI, r.PAYMENT_STATUS, r.NET_SALARY])
+          ...mS.map(r => ["PAYROLL", r.PERIOD_START, r.SALARY_ID, senseiName(r.ID_SENSEI), r.ID_SENSEI, r.PAYMENT_STATUS, r.NET_SALARY])
         ];
         const csv = "\uFEFF" + records.map(row => row.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\r\n");
         const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -1348,13 +1346,13 @@ window.App = (() => {
 
     const fields = formFields.map(field => {
       const now = new Date();
-      const curMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
       const curDate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
-      const defVal = type === "salary" && field.key === "PERIOD" ? curMonth
+      
+      const defVal = (type === "salary" && (field.key === "PERIOD_START" || field.key === "PERIOD_END")) ? curDate
         : type === "finance" && field.key === "DATE" ? curDate
         : type === "salary" && field.key === "PAYMENT_STATUS" ? "PENDING" : "";
+        
       const rawValue = existing?.[field.key] ?? options.defaults?.[field.key] ?? defVal;
-      // MODIFIKASI: Hanya memotong 10 karakter untuk tipe date
       const value = field.type === "date" ? String(rawValue||"").slice(0,10) : rawValue;
 
       if (type === "salary" && field.key === "ID_SENSEI") {
@@ -1547,6 +1545,7 @@ window.App = (() => {
       deductionInput?.addEventListener("input", refreshPayrollPreview);
       refreshPayrollPreview();
     }
+
     if (type === "payments") {
       const studentSelect = qs("#payment-student-select", modal);
       const billingSelect = qs("#payment-billing-select", modal);
