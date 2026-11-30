@@ -114,7 +114,7 @@ window.App = (() => {
       description: "Pilih sensei dan periode untuk melihat ringkasan gaji dari absensi.", idField: "SALARY_ID",
       fields: [
         { key: "ID_SENSEI", label: "ID Sensei", type: "text", required: true },
-        { key: "PERIOD", label: "Periode", type: "month", required: true },
+        { key: "PERIOD", label: "Periode", type: "date", required: true }, // <-- DIUBAH MENJADI "date"
         { key: "BONUS", label: "Bonus", type: "number", required: false },
         { key: "TRANSPORT", label: "Transport", type: "number", required: false },
         { key: "DEDUCTION", label: "Potongan", type: "number", required: false },
@@ -704,10 +704,7 @@ window.App = (() => {
 
       async function downloadReceipt(payment) {
         const student = studentsMap.get(String(payment.ID_SISWA||"").trim()) || {};
-        // Cari data billing dengan ID yang sama
         const billing = billingRows.find(b => String(b.BILLING_ID).trim() === String(payment.BILLING_ID).trim()) || {};
-        
-        // Kirim 3 parameter
         const { pdf, fileName } = await window.ArimaPdf.buildReceipt(payment, student, billing);
         pdf.save(fileName);
       }
@@ -723,7 +720,7 @@ window.App = (() => {
         const pb = e.target.closest("[data-receipt-pdf]");
         const wb = e.target.closest("[data-receipt-wa]");
         const db = e.target.closest("[data-receipt-delete]");
-        const eb = e.target.closest("[data-receipt-edit]"); // Tangkap tombol Edit
+        const eb = e.target.closest("[data-receipt-edit]");
         const b = pb || wb || db || eb; 
         
         if (!b) return;
@@ -733,7 +730,6 @@ window.App = (() => {
         
         try {
           if (eb) {
-            // Buka form edit pembayaran
             openFormModal("payments", payment, {
               studentRows: Array.from(studentsMap.values()),
               billingRows: billingRows
@@ -976,7 +972,7 @@ window.App = (() => {
           { key: "SALARY_ID", label: "ID" },
           { key: "ID_SENSEI", label: "ID Sensei" },
           { key: "SENSEI_NAME", label: "Nama Sensei" },
-          { key: "PERIOD", label: "Periode", render: v => { const s = String(v||""); const m = s.match(/^(\d{4})-(\d{2})/); return m ? m[1]+"-"+m[2] : esc(s); } },
+          { key: "PERIOD", label: "Periode", render: v => esc(String(v||"").slice(0,10)) }, // <-- MENGUBAH TAMPILAN TABEL MENJADI TANGGAL LENGKAP
           { key: "MEETING_COUNT", label: "Pertemuan" },
           { key: "HOUR_COUNT", label: "JP" },
           { key: "BASE_AMOUNT", label: "Gaji Pokok", render: v => formatRupiah(v) },
@@ -1350,8 +1346,8 @@ window.App = (() => {
         : type === "finance" && field.key === "DATE" ? curDate
         : type === "salary" && field.key === "PAYMENT_STATUS" ? "PENDING" : "";
       const rawValue = existing?.[field.key] ?? options.defaults?.[field.key] ?? defVal;
-      const value = field.type === "date" ? String(rawValue||"").slice(0,10)
-        : field.type === "month" ? String(rawValue||"").slice(0,7) : rawValue;
+      // MODIFIKASI: Hanya memotong 10 karakter untuk tipe date
+      const value = field.type === "date" ? String(rawValue||"").slice(0,10) : rawValue;
 
       if (type === "salary" && field.key === "ID_SENSEI") {
         const rows = Array.isArray(options.senseiRows) ? options.senseiRows : [];
