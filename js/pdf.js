@@ -624,38 +624,35 @@ window.ArimaPdf = (() => {
     // =========================================================
     // KOTAK INFORMASI REKENING BANK
     // =========================================================
-    const boxW = inner * 0.55; // Lebar kotak (55% dari area)
+    const boxW = inner * 0.55; // Lebar kotak
     const boxH = 24; // Tinggi kotak
     
-    // Gambar background kotak abu-abu dengan sudut melengkung
     pdf.setFillColor(...COLOR.soft);
     pdf.setDrawColor(...COLOR.line);
     pdf.setLineWidth(0.3);
-    pdf.roundedRect(MARGIN, y, boxW, boxH, 2, 2, "FD"); // "FD" = Fill & Draw (border)
+    pdf.roundedRect(MARGIN, y, boxW, boxH, 2, 2, "FD");
 
-    // Judul kotak
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(7);
     pdf.setTextColor(...COLOR.muted);
     pdf.text("INFORMASI PEMBAYARAN (TRANSFER BANK)", MARGIN + 4, y + 6);
 
-    // Isi Rekening
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(8.5);
     pdf.setTextColor(...COLOR.ink);
     
-    // Bank
+    // Baris 1: Bank
     pdf.text("Bank", MARGIN + 4, y + 12);
     pdf.setFont("helvetica", "bold");
     pdf.text(": Bank Mandiri", MARGIN + 20, y + 12);
     
-    // No Rekening
+    // Baris 2: No Rekening
     pdf.setFont("helvetica", "normal");
     pdf.text("No. Rek", MARGIN + 4, y + 17);
     pdf.setFont("helvetica", "bold");
     pdf.text(": 1480012821818", MARGIN + 20, y + 17);
     
-    // Atas Nama
+    // Baris 3: Atas Nama
     pdf.setFont("helvetica", "normal");
     pdf.text("Atas Nama", MARGIN + 4, y + 22);
     pdf.setFont("helvetica", "bold");
@@ -665,7 +662,6 @@ window.ArimaPdf = (() => {
     const totalsW = inner * 0.42;
     const totalsX = MARGIN + inner - totalsW;
 
-    // Bagian Catatan digeser ke bawah kotak
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(8);
     pdf.setTextColor(...COLOR.muted);
@@ -681,7 +677,6 @@ window.ArimaPdf = (() => {
 
     const totalBottom = drawTotals(pdf, totalsX, y - 4, totalsW, [], "Total Tagihan", formatRupiah(invoice.AMOUNT));
     
-    // Sesuaikan jarak Y untuk tanda tangan agar tidak bertumpuk dengan catatan
     y = Math.max(totalBottom, y + boxH + 20) + 15; 
 
     const signer = String(invoice.PENERIMA || "Admin LPKS Arima Persada").trim();
@@ -691,49 +686,6 @@ window.ArimaPdf = (() => {
 
     return { pdf, fileName: `tagihan-${safeFileName(invoice.BILLING_ID || invoice.ID_SISWA)}.pdf` };
   }
-    // =========================================================
-    // BLOK INFORMASI REKENING BANK
-    // =========================================================
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8);
-    pdf.setTextColor(...COLOR.muted);
-    pdf.text("INFORMASI PEMBAYARAN (TRANSFER BANK)", MARGIN, y);
-
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(8.5);
-    pdf.setTextColor(...COLOR.ink);
-    pdf.text("Bank: Bank Mandiri", MARGIN, y + 6);
-    pdf.text("No. Rekening: 1480012821818", MARGIN, y + 11);
-    pdf.text("Atas Nama: Rachmat Septiadi Ujianto", MARGIN, y + 16);
-    // =========================================================
-
-    const totalsW = inner * 0.42;
-    const totalsX = MARGIN + inner - totalsW;
-
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8);
-    pdf.setTextColor(...COLOR.muted);
-    pdf.text("CATATAN", MARGIN, y + 26); // Digeser ke bawah agar tidak menabrak rekening
-
-    if (invoice.NOTES) {
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8.5);
-      pdf.setTextColor(...COLOR.body);
-      const noteLines = pdf.splitTextToSize(String(invoice.NOTES), inner * 0.5);
-      pdf.text(noteLines, MARGIN, y + 31);
-    }
-
-    const totalBottom = drawTotals(pdf, totalsX, y - 4, totalsW, [], "Total Tagihan", formatRupiah(invoice.AMOUNT));
-    y = Math.max(totalBottom, y + 40) + 15; // Menyesuaikan jarak bawah karena ada rekening
-
-    const signer = String(invoice.PENERIMA || "Admin LPKS Arima Persada").trim();
-    drawSignatureBlock(pdf, pw - MARGIN - 60, y, COMPANY.city, "Hormat kami,", signer);
-
-    drawFooter(pdf, "Mohon melakukan pembayaran sebelum tanggal jatuh tempo.");
-
-    return { pdf, fileName: `tagihan-${safeFileName(invoice.BILLING_ID || invoice.ID_SISWA)}.pdf` };
-  }
-
 
   /* =========================================================
    * SLIP GAJI SENSEI
@@ -747,7 +699,6 @@ window.ArimaPdf = (() => {
     const pw = pdf.internal.pageSize.getWidth();
     const inner = pw - MARGIN * 2;
 
-    // Format periode menggunakan rentang tanggal (Start - End)
     const period = dateRange(salaryRow.PERIOD_START, salaryRow.PERIOD_END);
 
     let y = drawHeader(pdf, {
@@ -780,7 +731,6 @@ window.ArimaPdf = (() => {
     const netSalary = Number(salaryRow.NET_SALARY || 0);
     const rate = Number((senseiRow && senseiRow.TARIF_PER_JAM) || 0);
     
-    // PERBAIKAN: Parsing JP dengan aman dari teks (koma/titik) agar tidak menjadi 0
     const jpRaw = String(salaryRow.HOUR_COUNT || "0").replace(",", ".");
     const jp = parseFloat(jpRaw) || 0;
     const meetings = Number(salaryRow.MEETING_COUNT || 0);
@@ -821,7 +771,6 @@ window.ArimaPdf = (() => {
       textOffsetY += 5;
     }
 
-    // TAMBAHKAN CATATAN DI SINI
     if (salaryRow.NOTES) {
       pdf.setFont("helvetica", "italic");
       pdf.text("Catatan:", MARGIN, textOffsetY);
