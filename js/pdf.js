@@ -542,7 +542,39 @@ window.ArimaPdf = (() => {
     y = drawTerbilang(pdf, MARGIN, y, inner, "Terbilang: " + capitalize(terbilang(payment.AMOUNT)));
     y += 14;
 
-      async function buildInvoice(invoice, student) {
+    const totalsW = inner * 0.42;
+    const totalsX = MARGIN + inner - totalsW;
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8);
+    pdf.setTextColor(...COLOR.muted);
+    pdf.text("METODE PEMBAYARAN", MARGIN, y);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(9.5);
+    pdf.setTextColor(...COLOR.black);
+    pdf.text(String(payment.PAYMENT_METHOD || "-").toUpperCase(), MARGIN, y + 6);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(...COLOR.body);
+    pdf.text("Referensi: " + (payment.REFERENCE_NO || "-"), MARGIN, y + 12);
+
+    const totalBottom = drawTotals(pdf, totalsX, y - 4, totalsW, [], "Total Diterima", formatRupiah(payment.AMOUNT));
+
+    y = Math.max(totalBottom, y + 20) + 15;
+
+    const receiptSigner = String(penerimaName || "Admin LPKS Arima Persada").trim();
+    drawSignatureBlock(pdf, pw - MARGIN - 60, y, COMPANY.city, "Hormat kami,", receiptSigner);
+
+    drawFooter(pdf, "Kuitansi ini sah sebagai bukti pembayaran yang tercatat di sistem LPKS Arima Persada.");
+
+    return { pdf, fileName: `kuitansi-${safeFileName(payment.PAYMENT_ID || "pembayaran")}.pdf` };
+  }
+
+  /* =========================================================
+   * SURAT TAGIHAN
+   * ========================================================= */
+
+  async function buildInvoice(invoice, student) {
     const JsPDF = await ensurePdfLibrary();
     const logoData = await getLogoData();
 
@@ -623,112 +655,6 @@ window.ArimaPdf = (() => {
 
     const totalBottom = drawTotals(pdf, totalsX, y - 4, totalsW, [], "Total Tagihan", formatRupiah(invoice.AMOUNT));
     y = Math.max(totalBottom, y + 40) + 15; // Menyesuaikan jarak bawah karena ada rekening
-
-    const signer = String(invoice.PENERIMA || "Admin LPKS Arima Persada").trim();
-    drawSignatureBlock(pdf, pw - MARGIN - 60, y, COMPANY.city, "Hormat kami,", signer);
-
-    drawFooter(pdf, "Mohon melakukan pembayaran sebelum tanggal jatuh tempo.");
-
-    return { pdf, fileName: `tagihan-${safeFileName(invoice.BILLING_ID || invoice.ID_SISWA)}.pdf` };
-  }
-
-    const totalsW = inner * 0.42;
-    const totalsX = MARGIN + inner - totalsW;
-
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8);
-    pdf.setTextColor(...COLOR.muted);
-    pdf.text("METODE PEMBAYARAN", MARGIN, y);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(9.5);
-    pdf.setTextColor(...COLOR.black);
-    pdf.text(String(payment.PAYMENT_METHOD || "-").toUpperCase(), MARGIN, y + 6);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(8.5);
-    pdf.setTextColor(...COLOR.body);
-    pdf.text("Referensi: " + (payment.REFERENCE_NO || "-"), MARGIN, y + 12);
-
-    const totalBottom = drawTotals(pdf, totalsX, y - 4, totalsW, [], "Total Diterima", formatRupiah(payment.AMOUNT));
-
-    y = Math.max(totalBottom, y + 20) + 15;
-
-    const receiptSigner = String(penerimaName || "Admin LPKS Arima Persada").trim();
-    drawSignatureBlock(pdf, pw - MARGIN - 60, y, COMPANY.city, "Hormat kami,", receiptSigner);
-
-    drawFooter(pdf, "Kuitansi ini sah sebagai bukti pembayaran yang tercatat di sistem LPKS Arima Persada.");
-
-    return { pdf, fileName: `kuitansi-${safeFileName(payment.PAYMENT_ID || "pembayaran")}.pdf` };
-  }
-
-  /* =========================================================
-   * SURAT TAGIHAN
-   * ========================================================= */
-
-  async function buildInvoice(invoice, student) {
-    const JsPDF = await ensurePdfLibrary();
-    const logoData = await getLogoData();
-
-    const pdf = new JsPDF({ unit: "mm", format: "a4" });
-    const pw = pdf.internal.pageSize.getWidth();
-    const inner = pw - MARGIN * 2;
-
-    let y = drawHeader(pdf, {
-      logoData,
-      documentType: "TAGIHAN"
-    });
-
-    const partyW = inner * 0.5;
-    const metaW = inner * 0.48;
-    const metaX = MARGIN + inner - metaW;
-
-    drawParty(pdf, MARGIN, y, partyW, "Ditagihkan kepada", (student && student.NAMA) || "-", [
-      "WhatsApp: " + ((student && student.NO_WA) || "-"),
-      "ID Siswa: " + (invoice.ID_SISWA || "-"),
-      "Program: " + ((student && student.PROGRAM) || "-")
-    ]);
-
-    drawMetaBox(pdf, metaX, y - 2, metaW, [
-      { label: "Total Tagihan", value: formatRupiah(invoice.AMOUNT), big: true },
-      { label: "Jatuh Tempo", value: dateShort(invoice.DUE_DATE) },
-      { label: "No. Tagihan", value: invoice.BILLING_ID || "-" }
-    ]);
-
-    y += 40;
-
-    y = drawItemsTable(pdf, MARGIN, y, inner,
-      ["Deskripsi", "Kategori", "Status", "Jumlah"],
-      [[
-        invoice.DESCRIPTION || "-",
-        invoice.CATEGORY || "-",
-        invoice.STATUS || "-",
-        formatRupiah(invoice.AMOUNT)
-      ]],
-      [inner * 0.5, inner * 0.18, inner * 0.17, inner * 0.15],
-      { 0: "left", 1: "left", 2: "left", 3: "right" }
-    );
-    y += 6;
-
-    y = drawTerbilang(pdf, MARGIN, y, inner, "Terbilang: " + capitalize(terbilang(invoice.AMOUNT)));
-    y += 14;
-
-    const totalsW = inner * 0.42;
-    const totalsX = MARGIN + inner - totalsW;
-
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8);
-    pdf.setTextColor(...COLOR.muted);
-    pdf.text("CATATAN", MARGIN, y);
-
-    if (invoice.NOTES) {
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8.5);
-      pdf.setTextColor(...COLOR.body);
-      const noteLines = pdf.splitTextToSize(String(invoice.NOTES), inner * 0.5);
-      pdf.text(noteLines, MARGIN, y + 6);
-    }
-
-    const totalBottom = drawTotals(pdf, totalsX, y - 4, totalsW, [], "Total Tagihan", formatRupiah(invoice.AMOUNT));
-    y = Math.max(totalBottom, y + 20) + 15;
 
     const signer = String(invoice.PENERIMA || "Admin LPKS Arima Persada").trim();
     drawSignatureBlock(pdf, pw - MARGIN - 60, y, COMPANY.city, "Hormat kami,", signer);
