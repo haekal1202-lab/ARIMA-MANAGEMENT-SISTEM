@@ -542,6 +542,96 @@ window.ArimaPdf = (() => {
     y = drawTerbilang(pdf, MARGIN, y, inner, "Terbilang: " + capitalize(terbilang(payment.AMOUNT)));
     y += 14;
 
+      async function buildInvoice(invoice, student) {
+    const JsPDF = await ensurePdfLibrary();
+    const logoData = await getLogoData();
+
+    const pdf = new JsPDF({ unit: "mm", format: "a4" });
+    const pw = pdf.internal.pageSize.getWidth();
+    const inner = pw - MARGIN * 2;
+
+    let y = drawHeader(pdf, {
+      logoData,
+      documentType: "TAGIHAN"
+    });
+
+    const partyW = inner * 0.5;
+    const metaW = inner * 0.48;
+    const metaX = MARGIN + inner - metaW;
+
+    drawParty(pdf, MARGIN, y, partyW, "Ditagihkan kepada", (student && student.NAMA) || "-", [
+      "WhatsApp: " + ((student && student.NO_WA) || "-"),
+      "ID Siswa: " + (invoice.ID_SISWA || "-"),
+      "Program: " + ((student && student.PROGRAM) || "-")
+    ]);
+
+    drawMetaBox(pdf, metaX, y - 2, metaW, [
+      { label: "Total Tagihan", value: formatRupiah(invoice.AMOUNT), big: true },
+      { label: "Jatuh Tempo", value: dateShort(invoice.DUE_DATE) },
+      { label: "No. Tagihan", value: invoice.BILLING_ID || "-" }
+    ]);
+
+    y += 40;
+
+    y = drawItemsTable(pdf, MARGIN, y, inner,
+      ["Deskripsi", "Kategori", "Status", "Jumlah"],
+      [[
+        invoice.DESCRIPTION || "-",
+        invoice.CATEGORY || "-",
+        invoice.STATUS || "-",
+        formatRupiah(invoice.AMOUNT)
+      ]],
+      [inner * 0.5, inner * 0.18, inner * 0.17, inner * 0.15],
+      { 0: "left", 1: "left", 2: "left", 3: "right" }
+    );
+    y += 6;
+
+    y = drawTerbilang(pdf, MARGIN, y, inner, "Terbilang: " + capitalize(terbilang(invoice.AMOUNT)));
+    y += 14;
+
+    // =========================================================
+    // BLOK INFORMASI REKENING BANK
+    // =========================================================
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8);
+    pdf.setTextColor(...COLOR.muted);
+    pdf.text("INFORMASI PEMBAYARAN (TRANSFER BANK)", MARGIN, y);
+
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(...COLOR.ink);
+    pdf.text("Bank: Bank Mandiri", MARGIN, y + 6);
+    pdf.text("No. Rekening: 1480012821818", MARGIN, y + 11);
+    pdf.text("Atas Nama: Rachmat Septiadi Ujianto", MARGIN, y + 16);
+    // =========================================================
+
+    const totalsW = inner * 0.42;
+    const totalsX = MARGIN + inner - totalsW;
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8);
+    pdf.setTextColor(...COLOR.muted);
+    pdf.text("CATATAN", MARGIN, y + 26); // Digeser ke bawah agar tidak menabrak rekening
+
+    if (invoice.NOTES) {
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(...COLOR.body);
+      const noteLines = pdf.splitTextToSize(String(invoice.NOTES), inner * 0.5);
+      pdf.text(noteLines, MARGIN, y + 31);
+    }
+
+    const totalBottom = drawTotals(pdf, totalsX, y - 4, totalsW, [], "Total Tagihan", formatRupiah(invoice.AMOUNT));
+    y = Math.max(totalBottom, y + 40) + 15; // Menyesuaikan jarak bawah karena ada rekening
+
+    const signer = String(invoice.PENERIMA || "Admin LPKS Arima Persada").trim();
+    drawSignatureBlock(pdf, pw - MARGIN - 60, y, COMPANY.city, "Hormat kami,", signer);
+
+    drawFooter(pdf, "Mohon melakukan pembayaran sebelum tanggal jatuh tempo.");
+
+    return { pdf, fileName: `tagihan-${safeFileName(invoice.BILLING_ID || invoice.ID_SISWA)}.pdf` };
+  }
+
     const totalsW = inner * 0.42;
     const totalsX = MARGIN + inner - totalsW;
 
