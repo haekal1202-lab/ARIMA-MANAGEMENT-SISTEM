@@ -8,7 +8,9 @@ window.API = (() => {
     billing: "billingSave",
     finance: "financeSave",
     payments: "paymentSave",
-    salary: "salarySave"
+    salary: "salarySave",
+    assets: "assetSave",   // <-- Tambahan untuk Aset
+    debts: "debtSave"      // <-- Tambahan untuk Utang
   };
 
   const deleteActions = {
@@ -16,7 +18,9 @@ window.API = (() => {
     sensei: "senseiDelete",
     billing: "billingDelete",
     payments: "paymentDelete",
-    salary: "salaryDelete"
+    salary: "salaryDelete",
+    assets: "assetDelete", // <-- Tambahan untuk Aset
+    debts: "debtDelete"    // <-- Tambahan untuk Utang
   };
 
   function tokenStorageKey() {
@@ -153,6 +157,32 @@ window.API = (() => {
     return call("finance", payload);
   }
 
+  // --- FUNGSI BARU UNTUK ASET & UTANG ---
+  async function assets(payload = {}) {
+    return call("assets", payload);
+  }
+
+  async function debts(payload = {}) {
+    return call("debts", payload);
+  }
+
+  async function assetSave(payload) {
+    return call("assetSave", payload);
+  }
+
+  async function assetDelete(payload) {
+    return call("assetDelete", payload);
+  }
+
+  async function debtSave(payload) {
+    return call("debtSave", payload);
+  }
+
+  async function debtDelete(payload) {
+    return call("debtDelete", payload);
+  }
+  // --------------------------------------
+
   async function salary(payload = {}) {
     return call("salary", payload);
   }
@@ -248,8 +278,6 @@ window.API = (() => {
     if (!action) throw new Error("Aksi edit tidak tersedia untuk " + type + ".");
     return call(action, { ...payload, __MODE: "update" });
   }
-
-  async function fileUpload(payload) { return call("fileUpload", payload); }
   
   async function deleteRecord(type, payload = {}) {
     const action = deleteActions[String(type || "").toLowerCase()];
@@ -273,6 +301,12 @@ window.API = (() => {
     billing,
     payments,
     finance,
+    assets,        // <-- Ekspor fungsi Aset
+    debts,         // <-- Ekspor fungsi Utang
+    assetSave,
+    assetDelete,
+    debtSave,
+    debtDelete,
     salary,
     salaryPreview,
     users,
@@ -298,6 +332,7 @@ window.API = (() => {
     update,
     deleteRecord,
     delete: deleteRecord,
+    fileUpload,
     getToken,
     saveToken,
     clearToken
