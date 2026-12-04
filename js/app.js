@@ -10,6 +10,7 @@ window.App = (() => {
     ["receipts", "Kuitansi", "▣"],
     ["finance", "Mutasi Keuangan", "↔"],
     ["salary", "Payroll Sensei", "¥"],
+    ["assets", "Aset & Utang", "🏢"], // <-- Menu Baru
     ["reports", "Laporan", "▤"],
     ["settings", "Pengaturan", "⚙"]
   ];
@@ -90,6 +91,10 @@ window.App = (() => {
         { key: "DATE", label: "Tanggal", type: "date", required: true },
         { key: "TYPE", label: "Jenis Mutasi", type: "select", required: true, options: ["PEMASUKAN", "PENGELUARAN"] },
         { key: "CATEGORY", label: "Kategori", type: "select", required: true, options: ["SPP", "Pendaftaran", "Seragam", "Donasi", "Gaji", "Operasional", "Utilitas", "Transportasi", "Konsumsi", "Perlengkapan", "Lainnya"] },
+        // --- TAMBAHAN COA & SUMBER DANA ---
+        { key: "KODE_AKUN", label: "Kode Akun (COA)", type: "select", required: false, options: ["1-100 Kas", "1-110 Bank", "4-100 Pendapatan SPP", "4-200 Pendapatan Lain", "5-100 Beban Gaji", "5-200 Beban Operasional", "5-300 Beban Listrik"] },
+        { key: "SUMBER_DANA", label: "Sumber Dana", type: "select", required: false, options: ["KAS TUNAI", "BANK MANDIRI", "BANK BRI", "LAINNYA"] },
+        // ----------------------------------
         { key: "DESCRIPTION", label: "Keterangan", type: "text", required: true, placeholder: "Contoh: pembayaran SPP bulan Oktober" },
         { key: "AMOUNT", label: "Nominal", type: "number", required: true, placeholder: "0" },
         { key: "PAYMENT_METHOD", label: "Metode", type: "select", required: true, options: ["CASH", "TRANSFER", "QRIS", "LAINNYA"] },
@@ -124,7 +129,38 @@ window.App = (() => {
         { key: "PENERIMA", label: "Penerima / Penanggung Jawab", type: "select", required: false, options: ["Suwardi, S.T. - Direktur", "Rachmat Septiadi Ujianto - Penanggung Jawab", "M Irvan Haekal - Administrasi"] },
         { key: "NOTES", label: "Catatan", type: "textarea", required: false }
       ]
+    },
+    // --- KONFIGURASI FORM ASET & UTANG ---
+    assets: {
+      title: "Tambah Aset", editTitle: "Edit Aset",
+      description: "Catat harta benda dan inventaris perusahaan.", idField: "ID_ASET",
+      fields: [
+        { key: "ID_ASET", label: "ID Aset", type: "text", required: false, placeholder: "Kosongkan untuk ID otomatis" },
+        { key: "NAMA_ASET", label: "Nama Aset", type: "text", required: true, placeholder: "Contoh: Laptop ASUS, Motor Vario" },
+        { key: "KATEGORI", label: "Kategori", type: "select", required: true, options: ["Elektronik", "Kendaraan", "Bangunan", "Perabotan", "Lainnya"] },
+        { key: "TANGGAL_BELI", label: "Tanggal Beli", type: "date", required: true },
+        { key: "HARGA_BELI", label: "Harga Beli (Rp)", type: "number", required: true, placeholder: "0" },
+        { key: "UMUR_EKONOMIS", label: "Umur Ekonomis (Tahun)", type: "number", required: true, placeholder: "Contoh: 5" },
+        { key: "NILAI_SISA", label: "Nilai Sisa (Rp)", type: "number", required: false, placeholder: "0" },
+        { key: "KONDISI", label: "Kondisi", type: "select", required: true, options: ["Baik", "Rusak Ringan", "Rusak Berat"] },
+        { key: "STATUS", label: "Status", type: "select", required: true, options: ["AKTIF", "DIJUAL", "HILANG"] }
+      ]
+    },
+    debts: {
+      title: "Tambah Utang", editTitle: "Edit Utang",
+      description: "Catat kewajiban perusahaan ke pihak lain.", idField: "ID_UTANG",
+      fields: [
+        { key: "ID_UTANG", label: "ID Utang", type: "text", required: false, placeholder: "Kosongkan untuk ID otomatis" },
+        { key: "NAMA_PEMBERI", label: "Nama Pemberi Utang", type: "text", required: true, placeholder: "Contoh: Bank BRI, Vendor ATK" },
+        { key: "KETERANGAN", label: "Keterangan", type: "text", required: true, placeholder: "Contoh: Kredit Motor Operasional" },
+        { key: "TANGGAL_PINJAM", label: "Tanggal Pinjam", type: "date", required: true },
+        { key: "TOTAL_UTANG", label: "Total Utang (Rp)", type: "number", required: true, placeholder: "0" },
+        { key: "SISA_UTANG", label: "Sisa Utang (Rp)", type: "number", required: true, placeholder: "0" },
+        { key: "JATUH_TEMPO", label: "Jatuh Tempo", type: "date", required: true },
+        { key: "STATUS", label: "Status", type: "select", required: true, options: ["BELUM LUNAS", "LUNAS"] }
+      ]
     }
+    // --------------------------------------
   };
 
   function esc(v) { return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;"); }
@@ -203,7 +239,8 @@ window.App = (() => {
   function renderLayout() {
     const root = getAppRoot();
     if (!root) return;
-    const adminMenus = ["students","sensei","attendance","billing","receipts","finance","salary","reports","settings"];
+    // Tambahkan "assets" ke menu admin
+    const adminMenus = ["students","sensei","attendance","billing","receipts","finance","salary","assets","reports","settings"];
     const visibleMenus = menus.filter(m => !adminMenus.includes(m[0]) || isAdminUser());
     root.innerHTML = `
       <div class="arima-layout">
@@ -259,6 +296,7 @@ window.App = (() => {
         case "receipts": await renderReceipts(el); break;
         case "finance": await renderFinance(el); break;
         case "salary": await renderSalary(el); break;
+        case "assets": await renderAssets(el); break; // <-- Tambahan Aset
         case "reports": await renderReports(el); break;
         case "settings": await renderSettings(el); break;
         default: await renderDashboard(el);
@@ -951,6 +989,8 @@ window.App = (() => {
           ${renderTable(monthRows, [
             { key: "DATE", label: "Tanggal", render: v => esc(formatDateInput(v)) },
             { key: "TYPE", label: "Jenis", render: v => esc(v||"") },
+            { key: "KODE_AKUN", label: "Kode Akun", render: v => esc(v||"-") }, // <-- Tampilkan Kode Akun
+            { key: "SUMBER_DANA", label: "Sumber", render: v => esc(v||"-") }, // <-- Tampilkan Sumber Dana
             { key: "CATEGORY", label: "Kategori", render: v => esc(v||"") },
             { key: "DESCRIPTION", label: "Keterangan", render: v => esc(v||"") },
             { key: "AMOUNT", label: "Nominal", render: v => formatRupiah(v) },
@@ -1047,6 +1087,122 @@ window.App = (() => {
       }));
     } catch (e) { renderError(el, e); }
   }
+
+  // --- FUNGSI BARU UNTUK ASET & UTANG ---
+  async function renderAssets(el) {
+    if (!isAdminUser()) { el.innerHTML = `<div class="card"><h2>Akses Ditolak</h2></div>`; return; }
+    try {
+      const [aR, dR] = await Promise.all([API.assets(), API.debts()]);
+      const assets = Array.isArray(aR?.data) ? aR.data : [];
+      const debts = Array.isArray(dR?.data) ? dR.data : [];
+
+      el.innerHTML = `
+        ${pageHeader("Aset & Utang", "Kelola inventaris dan kewajiban perusahaan.")}
+        <div class="section-head" style="margin-bottom: 16px; display: flex; gap: 8px;">
+          <button type="button" class="btn btn-primary" id="btn-tab-asset">Daftar Aset</button>
+          <button type="button" class="btn btn-light" id="btn-tab-debt">Daftar Utang</button>
+        </div>
+        
+        <div id="tab-asset-content" class="section">
+          <div class="section-head">
+            <h2>Inventaris Aset</h2>
+            <button type="button" class="btn btn-primary" id="btn-add-asset">+ Tambah Aset</button>
+          </div>
+          <div class="card">
+            ${renderTable(assets, [
+              { key: "ID_ASET", label: "ID" },
+              { key: "NAMA_ASET", label: "Nama Aset" },
+              { key: "KATEGORI", label: "Kategori" },
+              { key: "TANGGAL_BELI", label: "Tgl Beli", render: v => esc(formatDateInput(v)) },
+              { key: "HARGA_BELI", label: "Harga Beli", render: v => formatRupiah(v) },
+              { key: "KONDISI", label: "Kondisi" },
+              { key: "STATUS", label: "Status" }
+            ], { emptyText: "Belum ada data aset.", actions: row => `
+              <button type="button" class="btn btn-small" data-edit-asset="${esc(row.ID_ASET)}">Edit</button>
+              <button type="button" class="btn btn-small btn-danger" data-delete-asset="${esc(row.ID_ASET)}">Hapus</button>
+            ` })}
+          </div>
+        </div>
+
+        <div id="tab-debt-content" class="section hidden">
+          <div class="section-head">
+            <h2>Daftar Utang & Kewajiban</h2>
+            <button type="button" class="btn btn-primary" id="btn-add-debt">+ Tambah Utang</button>
+          </div>
+          <div class="card">
+            ${renderTable(debts, [
+              { key: "ID_UTANG", label: "ID" },
+              { key: "NAMA_PEMBERI", label: "Pemberi Utang" },
+              { key: "KETERANGAN", label: "Keterangan" },
+              { key: "TOTAL_UTANG", label: "Total", render: v => formatRupiah(v) },
+              { key: "SISA_UTANG", label: "Sisa", render: v => formatRupiah(v) },
+              { key: "JATUH_TEMPO", label: "Jatuh Tempo", render: v => esc(formatDateInput(v)) },
+              { key: "STATUS", label: "Status" }
+            ], { emptyText: "Belum ada data utang.", actions: row => `
+              <button type="button" class="btn btn-small" data-edit-debt="${esc(row.ID_UTANG)}">Edit</button>
+              <button type="button" class="btn btn-small btn-danger" data-delete-debt="${esc(row.ID_UTANG)}">Hapus</button>
+            ` })}
+          </div>
+        </div>
+      `;
+
+      // --- LOGIKA TAB SWITCH ---
+      const tabAssetContent = qs("#tab-asset-content", el);
+      const tabDebtContent = qs("#tab-debt-content", el);
+      const btnTabAsset = qs("#btn-tab-asset", el);
+      const btnTabDebt = qs("#btn-tab-debt", el);
+
+      btnTabAsset.addEventListener("click", () => {
+        tabAssetContent.classList.remove("hidden");
+        tabDebtContent.classList.add("hidden");
+        btnTabAsset.className = "btn btn-primary";
+        btnTabDebt.className = "btn btn-light";
+      });
+
+      btnTabDebt.addEventListener("click", () => {
+        tabDebtContent.classList.remove("hidden");
+        tabAssetContent.classList.add("hidden");
+        btnTabDebt.className = "btn btn-primary";
+        btnTabAsset.className = "btn btn-light";
+      });
+
+      // --- EVENT LISTENER ASET ---
+      qs("#btn-add-asset")?.addEventListener("click", () => openFormModal("assets"));
+      qsa("[data-edit-asset]", el).forEach(b => b.addEventListener("click", () => {
+        const row = assets.find(r => String(r.ID_ASET) === String(b.dataset.editAsset));
+        if (row) openFormModal("assets", row);
+      }));
+      qsa("[data-delete-asset]", el).forEach(b => b.addEventListener("click", async () => {
+        if (!confirm("Hapus data aset ini?")) return;
+        b.disabled = true;
+        try {
+          const res = await API.assetDelete({ ID_ASET: b.dataset.deleteAsset, __ROW_NUMBER: assets.find(r => r.ID_ASET === b.dataset.deleteAsset)?.__ROW_NUMBER });
+          if (res?.success === false) throw new Error(res.message);
+          showToast("Aset dihapus.");
+          await renderAssets(el);
+        } catch (e) { b.disabled = false; showToast(e.message || "Gagal.", "error"); }
+      }));
+
+      // --- EVENT LISTENER UTANG ---
+      qs("#btn-add-debt")?.addEventListener("click", () => openFormModal("debts"));
+      qsa("[data-edit-debt]", el).forEach(b => b.addEventListener("click", () => {
+        const row = debts.find(r => String(r.ID_UTANG) === String(b.dataset.editDebt));
+        if (row) openFormModal("debts", row);
+      }));
+      qsa("[data-delete-debt]", el).forEach(b => b.addEventListener("click", async () => {
+        if (!confirm("Hapus data utang ini?")) return;
+        b.disabled = true;
+        try {
+          const res = await API.debtDelete({ ID_UTANG: b.dataset.deleteDebt, __ROW_NUMBER: debts.find(r => r.ID_UTANG === b.dataset.deleteDebt)?.__ROW_NUMBER });
+          if (res?.success === false) throw new Error(res.message);
+          showToast("Utang dihapus.");
+          await renderAssets(el);
+        } catch (e) { b.disabled = false; showToast(e.message || "Gagal.", "error"); }
+      }));
+
+    } catch (e) { renderError(el, e); }
+  }
+  // --------------------------------------
 
   async function renderReports(el) {
     if (!isAdminUser()) { el.innerHTML = `<div class="card"><h2>Akses Ditolak</h2></div>`; return; }
@@ -1360,10 +1516,11 @@ window.App = (() => {
       const curDate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
       
       const defVal = (type === "salary" && (field.key === "PERIOD_START" || field.key === "PERIOD_END")) ? curDate
-        : type === "finance" && field.key === "DATE" ? curDate
-        : type === "salary" && field.key === "PAYMENT_STATUS" ? "PENDING" : "";
+        : (type === "finance" && field.key === "DATE") ? curDate
+        : (type === "salary" && field.key === "PAYMENT_STATUS") ? "PENDING" : "";
         
       const rawValue = existing?.[field.key] ?? options.defaults?.[field.key] ?? defVal;
+      // Gunakan formatDateInput agar tanggal tidak mundur
       const value = field.type === "date" ? formatDateInput(rawValue) : rawValue;
 
       if (type === "salary" && field.key === "ID_SENSEI") {
@@ -1624,6 +1781,6 @@ window.App = (() => {
   return {
     init, load, logout,
     renderDashboard, renderStudents, renderSensei, renderAttendance,
-    renderBilling, renderFinance, renderSalary, renderReports, renderSettings
+    renderBilling, renderFinance, renderSalary, renderAssets, renderReports, renderSettings
   };
 })();
